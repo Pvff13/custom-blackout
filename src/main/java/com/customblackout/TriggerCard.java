@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
@@ -83,14 +85,19 @@ class TriggerCard extends JPanel
 
 		header.add(enabled, BorderLayout.WEST);
 		header.add(name, BorderLayout.CENTER);
-		header.add(buttons, BorderLayout.EAST);
 
+		// Buttons sit on the status row so the name keeps the full width
 		status.setFont(FontManager.getRunescapeSmallFont());
-		status.setBorder(BorderFactory.createEmptyBorder(0, 6, 2, 4));
+		JPanel statusRow = new JPanel(new BorderLayout(4, 0));
+		statusRow.setOpaque(false);
+		statusRow.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 4));
+		statusRow.add(status, BorderLayout.CENTER);
+		statusRow.add(buttons, BorderLayout.EAST);
+
 		JPanel top = new JPanel(new BorderLayout());
 		top.setOpaque(false);
 		top.add(header, BorderLayout.NORTH);
-		top.add(status, BorderLayout.SOUTH);
+		top.add(statusRow, BorderLayout.SOUTH);
 
 		body.setOpaque(false);
 		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
@@ -170,6 +177,35 @@ class TriggerCard extends JPanel
 			panel.changed();
 		});
 		row("Effect", effect);
+
+		List<TriggerGroup> groups = panel.groups();
+		if (!groups.isEmpty())
+		{
+			List<GroupChoice> choices = new ArrayList<>();
+			choices.add(new GroupChoice(null));
+			GroupChoice current = choices.get(0);
+			for (TriggerGroup g : groups)
+			{
+				GroupChoice c = new GroupChoice(g);
+				choices.add(c);
+				if (g.id.equals(t.groupId))
+				{
+					current = c;
+				}
+			}
+			JComboBox<GroupChoice> group = new JComboBox<>(choices.toArray(new GroupChoice[0]));
+			group.setSelectedItem(current);
+			group.setToolTipText("Move this trigger to another group");
+			group.addActionListener(e ->
+			{
+				GroupChoice c = (GroupChoice) group.getSelectedItem();
+				if (c != null)
+				{
+					panel.setGroup(t, c.group);
+				}
+			});
+			row("Group", group);
+		}
 
 		switch (t.type)
 		{
@@ -256,6 +292,23 @@ class TriggerCard extends JPanel
 
 		body.revalidate();
 		body.repaint();
+	}
+
+	/** Combo box entry for the group picker (null group = ungrouped). */
+	private static final class GroupChoice
+	{
+		private final TriggerGroup group;
+
+		GroupChoice(TriggerGroup group)
+		{
+			this.group = group;
+		}
+
+		@Override
+		public String toString()
+		{
+			return group == null ? "(ungrouped)" : group.name;
+		}
 	}
 
 	private static int defaultHold(Trigger.Type type)

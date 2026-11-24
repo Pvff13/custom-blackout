@@ -276,7 +276,7 @@ public class CustomBlackoutPlugin extends Plugin
 		{
 			return;
 		}
-		if (TriggerEngine.TRIGGERS_KEY.equals(event.getKey()))
+		if (TriggerEngine.TRIGGERS_KEY.equals(event.getKey()) || TriggerEngine.GROUPS_KEY.equals(event.getKey()))
 		{
 			return;
 		}

@@ -1,16 +1,21 @@
 package com.customblackout;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import javax.inject.Inject;
@@ -60,6 +65,7 @@ import net.runelite.client.util.Text;
 class TriggerEngine
 {
 	static final String TRIGGERS_KEY = "triggers";
+	static final String GROUPS_KEY = "groups";
 	private static final int INVENTORY_ID = 93;
 
 	@Inject
@@ -76,6 +82,8 @@ class TriggerEngine
 
 	@Getter
 	private final List<Trigger> triggers = new CopyOnWriteArrayList<>();
+	@Getter
+	private final List<TriggerGroup> groups = new CopyOnWriteArrayList<>();
 
 	@Getter
 	private volatile int tick;
@@ -96,19 +104,161 @@ class TriggerEngine
 
 	void load()
 	{
+		groups.clear();
+		String groupJson = configManager.getConfiguration(CustomBlackoutConfig.GROUP, GROUPS_KEY);
+		if (groupJson != null && !groupJson.isEmpty())
+		{
+			try
+			{
+				groups.addAll(parseGroups(gson.fromJson(groupJson, JsonArray.class)));
+			}
+			catch (JsonParseException | IllegalStateException | ClassCastException ex)
+			{
+				log.warn("Could not read Custom Blackout groups", ex);
+			}
+		}
 		triggers.clear();
 		String json = configManager.getConfiguration(CustomBlackoutConfig.GROUP, TRIGGERS_KEY);
 		triggers.addAll(parse(json));
+		for (Trigger t : triggers)
+		{
+			if (t.groupId != null && group(t.groupId) == null)
+			{
+				t.groupId = null; // group was lost; keep the trigger as ungrouped
+			}
+		}
 	}
 
 	void save()
 	{
-		configManager.setConfiguration(CustomBlackoutConfig.GROUP, TRIGGERS_KEY, toJson(triggers));
+		configManager.setConfiguration(CustomBlackoutConfig.GROUP, GROUPS_KEY, gson.toJson(groups));
+		configManager.setConfiguration(CustomBlackoutConfig.GROUP, TRIGGERS_KEY, gson.toJson(triggers));
 	}
 
-	String toJson(List<Trigger> list)
+	TriggerGroup group(String id)
 	{
-		return gson.toJson(list);
+		if (id == null)
+		{
+			return null;
+		}
+		for (TriggerGroup g : groups)
+		{
+			if (id.equals(g.id))
+			{
+				return g;
+			}
+		}
+		return null;
+	}
+
+	/** Trigger switched on and, if it is in a group, that group switched on too. */
+	boolean isEnabled(Trigger t)
+	{
+		if (!t.enabled)
+		{
+			return false;
+		}
+		TriggerGroup g = group(t.groupId);
+		return g == null || g.enabled;
+	}
+
+	/** Called when a group is switched off so its "until stopped" blackouts don't come back later. */
+	void clearGroupState(TriggerGroup g)
+	{
+		for (Trigger t : triggers)
+		{
+			if (g.id.equals(t.groupId))
+			{
+				t.latched = false;
+				t.lastActiveTick = Integer.MIN_VALUE / 2;
+			}
+		}
+	}
+
+	/** Export: groups + triggers in one object. */
+	String exportJson(List<TriggerGroup> exportGroups, List<Trigger> exportTriggers)
+	{
+		JsonObject o = new JsonObject();
+		o.add("groups", gson.toJsonTree(exportGroups));
+		o.add("triggers", gson.toJsonTree(exportTriggers));
+		return gson.toJson(o);
+	}
+
+	/** Import result: new groups (fresh ids) and their triggers re-pointed at them. */
+	static class Imported
+	{
+		final List<TriggerGroup> groups = new ArrayList<>();
+		final List<Trigger> triggers = new ArrayList<>();
+	}
+
+	/**
+	 * Accepts the current export format and the older plain trigger list.
+	 * @throws JsonParseException on bad input
+	 */
+	Imported parseImport(String json)
+	{
+		JsonElement root = gson.fromJson(json, JsonElement.class);
+		Imported out = new Imported();
+		JsonArray triggerArray;
+		Map<String, String> idMap = new HashMap<>();
+		if (root != null && root.isJsonObject())
+		{
+			JsonObject o = root.getAsJsonObject();
+			if (o.has("groups") && o.get("groups").isJsonArray())
+			{
+				for (TriggerGroup g : parseGroups(o.getAsJsonArray("groups")))
+				{
+					String fresh = UUID.randomUUID().toString();
+					idMap.put(g.id, fresh);
+					g.id = fresh;
+					out.groups.add(g);
+				}
+			}
+			if (!o.has("triggers") || !o.get("triggers").isJsonArray())
+			{
+				throw new JsonParseException("no triggers");
+			}
+			triggerArray = o.getAsJsonArray("triggers");
+		}
+		else if (root != null && root.isJsonArray())
+		{
+			triggerArray = root.getAsJsonArray();
+		}
+		else
+		{
+			throw new JsonParseException("not an export");
+		}
+		for (Trigger t : parseStrict(gson.toJson(triggerArray)))
+		{
+			t.groupId = t.groupId == null ? null : idMap.get(t.groupId);
+			out.triggers.add(t);
+		}
+		return out;
+	}
+
+	private List<TriggerGroup> parseGroups(JsonArray array)
+	{
+		List<TriggerGroup> out = new ArrayList<>();
+		if (array == null)
+		{
+			return out;
+		}
+		List<TriggerGroup> list = gson.fromJson(array, new TypeToken<List<TriggerGroup>>()
+		{
+		}.getType());
+		if (list != null)
+		{
+			for (TriggerGroup g : list)
+			{
+				if (g != null)
+				{
+					if (g.id == null) g.id = UUID.randomUUID().toString();
+					if (g.name == null) g.name = "Group";
+					out.add(g);
+				}
+			}
+		}
+		return out;
 	}
 
 	/** @throws JsonParseException on bad input when called for an import */
@@ -184,7 +334,7 @@ class TriggerEngine
 	/** Whether this trigger is currently applying its effect. */
 	boolean isActive(Trigger t)
 	{
-		if (!t.enabled)
+		if (!isEnabled(t))
 		{
 			return false;
 		}
@@ -244,7 +394,7 @@ class TriggerEngine
 	{
 		for (Trigger t : triggers)
 		{
-			if (t.enabled && t.type == type && test.test(t))
+			if (t.type == type && isEnabled(t) && test.test(t))
 			{
 				fire(t);
 			}
@@ -277,7 +427,7 @@ class TriggerEngine
 		Actor target = null;
 		for (Trigger t : triggers)
 		{
-			if (!t.enabled || t.isEvent())
+			if (t.isEvent() || !isEnabled(t))
 			{
 				continue;
 			}
@@ -513,7 +663,7 @@ class TriggerEngine
 	{
 		for (Trigger t : triggers)
 		{
-			if (t.enabled && t.type == Trigger.Type.SPAWNED && t.spawnKind == kind)
+			if (t.type == Trigger.Type.SPAWNED && t.spawnKind == kind && isEnabled(t))
 			{
 				return true;
 			}

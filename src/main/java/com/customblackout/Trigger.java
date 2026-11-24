@@ -21,6 +21,8 @@ public class Trigger
 	String name = "New trigger";
 	boolean enabled = true;
 	boolean collapsed = false;
+	/** Id of the {@link TriggerGroup} this belongs to; null = ungrouped. */
+	String groupId;
 	Type type = Type.GAME_MESSAGE;
 	Effect effect = Effect.START;
 	/**

@@ -61,6 +61,15 @@ These apply while they're true. **Linger (ticks)** keeps the effect on for a whi
 
 **Finding animation ids:** the Animating card shows your current and last animation id live. Do the activity, then press **Add last animation id**. With no ids and **Any animation** unticked, the trigger never fires.
 
+### Groups
+Activities that need several triggers (e.g. black out on an animation, lift on low HP, lift when a boss spawns) can go in one **group** and be switched on or off together.
+
+- **Add group** creates a group. Its **+** button adds a trigger straight into it, or pick a group from a trigger's **Group** dropdown to move it there.
+- The group's checkbox switches all of its triggers on or off at once. Each trigger's own checkbox still works inside an enabled group.
+- Switching a group off also ends any "until stopped" blackout one of its triggers started, so it doesn't come back when the group is switched on again.
+- The group header shows how many triggers it holds and how many are active right now. ▸/▾ collapses it, ▲/▼ reorders groups, ⎘ copies just that group to the clipboard, ✕ deletes it (you choose whether its triggers are deleted or kept ungrouped).
+- Triggers that aren't in a group are listed under **Ungrouped**.
+
 ### Text matching
 Name and message fields use `*` as a wildcard and must match the whole text (e.g. `*you catch a shark*`). Name fields take a comma-separated list. Tick **Regex** for a case-insensitive regular expression instead (matches anywhere in the text); bad regex turns red.
 
@@ -68,9 +77,9 @@ Name and message fields use `*` as a wildcard and must match the whole text (e.g
 - Tick the box on the left to enable or disable a trigger, and rename it in the header.
 - ▲ / ▼ reorder, − / + collapse, ✕ deletes (asks first).
 - A card's left edge turns green while it's blacking out and orange while it's lifting. The top of the panel shows whether the blackout is on.
-- **Export** copies all triggers to the clipboard as JSON; **Import** adds triggers from the clipboard, so setups can be shared.
+- **Export** copies all groups and triggers to the clipboard as JSON; **Import** adds them from the clipboard, so setups can be shared. Imported groups are added as new groups. Older trigger-only exports still import.
 
-Triggers are saved in your RuneLite config and survive restarts and reloads.
+Triggers and groups are saved in your RuneLite config and survive restarts and reloads.
 
 ## Tip: use animations for skilling blackouts
 
