@@ -42,7 +42,6 @@ These fire once when something happens. **Lasts (ticks)** sets how long the effe
 | Chat message | A chat line matches (filter: any chat, game messages, player chat) |
 | Notification fired | Any plugin fires a RuneLite notification that matches |
 | XP drop | You gain XP in one of the listed skills |
-| Sound played | A sound effect with one of the listed ids plays |
 | Spawned / despawned | An NPC, object, ground item or player with a matching name appears or disappears |
 | Overhead text | Anyone's overhead text matches |
 
@@ -56,10 +55,12 @@ These apply while they're true. **Linger (ticks)** keeps the effect on for a whi
 | Stat level | A skill's current level, real level or boost is at most / at least / exactly a value |
 | Inventory | Your inventory is full, empty, or holds a number of a named item |
 | Location | You're within a radius of a tile (**Use my location** fills it in) |
-| Animating | Your character plays one of the listed animation ids, or any animation if **Any animation** is ticked |
+| Animating | You're doing one of the skilling activities you ticked (Woodcutting, Mining, Fishing, ...), or, in **Keep doing anything** mode, you keep doing any activity |
 | Idle | You haven't animated or moved for a number of ticks |
 
-**Finding animation ids:** the Animating card shows your current and last animation id live. Do the activity, then press **Add last animation id**. With no ids and **Any animation** unticked, the trigger never fires.
+**Picking activities:** tick the activities in the Animating card. It also shows which activity you're doing right now; do the activity, then press **Tick what I'm doing**. Each activity covers every tool for it (all axes for Woodcutting, all pickaxes for Mining, and so on). With nothing ticked, the trigger never fires.
+
+**Keep doing anything** (the Match dropdown) works for every activity, including ones not in the list. It blacks out once you've kept animating for a few ticks in a row (**Keep at it**, default 3), so one-off animations like eating or an emote don't set it off, and lifts when you stop. **Only skills** is optional: enter skill names (e.g. `Runecraft, Agility`) and it only counts while you're getting XP in one of them during that activity.
 
 ### Groups
 Activities that need several triggers (e.g. black out on an animation, lift on low HP, lift when a boss spawns) can go in one **group** and be switched on or off together.
@@ -83,24 +84,23 @@ Triggers and groups are saved in your RuneLite config and survive restarts and r
 
 ## Tip: use animations for skilling blackouts
 
-For a specific skilling activity, an **Animating** trigger with that activity's animation ids is usually the best choice. It works better than a Training skill or XP drop trigger because:
+For a specific skilling activity, an **Animating** trigger with that activity ticked is usually the best choice. It works better than a Training skill or XP drop trigger because:
 
 - **It lifts the moment you stop.** XP-based triggers need a Linger to bridge the gaps between drops, so they keep the screen black for those extra ticks after you've stopped. An animation stops when you do.
 - **It stays on through slow actions.** Low-level woodcutting or mining can go a long time between XP drops. The animation keeps playing the whole time, so there's no flicker and no need for a long Linger.
-- **It only matches that activity.** A skill can gain XP from many things (e.g. Hitpoints XP from any combat). An animation id belongs to one action, such as chopping with a particular axe.
+- **It only matches that activity.** A skill can gain XP from many things (e.g. Hitpoints XP from any combat). The Woodcutting activity only matches chopping animations, for example.
 - **It doesn't need XP at all.** It also works for activities where XP comes late or not at all.
 
 **Setting one up:**
 1. Add a trigger, set it to **Animating**.
-2. Do the activity for a moment, then press **Add last animation id**.
-3. If you use different tools (e.g. bronze vs. dragon axe), repeat with each one. Each tool has its own animation id.
-4. Set **Linger** to 1–3 ticks. Many activities have a brief idle frame between actions (picking up the next item, re-clicking a spot), and a small linger stops the blackout from flickering there.
+2. Tick the activity, or do it for a moment and press **Tick what I'm doing**. If your activity isn't in the list, set **Match** to **Keep doing anything** instead, and add its skill under **Only skills** to keep other animations out.
+3. Set **Linger** to 1–3 ticks. Many activities have a brief idle frame between actions (picking up the next item, re-clicking a spot), and a small linger stops the blackout from flickering there.
 
 Use **Training skill** instead when an activity has no steady animation, e.g. Agility, where you're mostly running between obstacles.
 
 ## Example setups
 
-- **AFK woodcutting:** Animating → your axe's chop animation id (Add last animation id), Linger 2.
+- **AFK woodcutting:** Animating → Woodcutting, Linger 2.
 - **Safety lift:** Stat level → Hitpoints, Current level, at most 20 → Lift blackout.
 - **Black out until the inventory fills:** Chat message `*you catch a shark*` → Black out, Lasts 0; plus Chat message `*inventory is too full*` → Lift blackout.
 

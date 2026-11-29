@@ -2,6 +2,7 @@ package com.customblackout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import lombok.AllArgsConstructor;
@@ -41,7 +42,14 @@ public class Trigger
 	int value = 1;
 
 	boolean includeAttackers = true;
+	/** Animating trigger mode: true = "keep doing anything" (any animation held for sustainTicks). */
 	boolean anyAnimation = false;
+	/** Keep-doing-anything: ticks you must keep animating before it counts (filters out eating, emotes). */
+	int sustainTicks = 3;
+	/** Keep-doing-anything: optional comma-separated skill names; only counts while gaining XP in one. */
+	String skillFilter = "";
+	/** Animating trigger: activities picked from the fixed {@link SkillingActivity} list. */
+	List<SkillingActivity> activities = new CopyOnWriteArrayList<>();
 
 	SpawnKind spawnKind = SpawnKind.NPC;
 	boolean despawn = false;
@@ -141,6 +149,7 @@ public class Trigger
 		return list;
 	}
 
+	/** Only used to convert animation ids saved by older versions. */
 	List<Integer> ids()
 	{
 		List<Integer> ids = new ArrayList<>();
@@ -167,7 +176,6 @@ public class Trigger
 		GAME_MESSAGE("Chat message", true, "A chat line matches (game messages, player chat, ...)"),
 		NOTIFICATION("Notification fired", true, "Any plugin fires a RuneLite notification that matches"),
 		XP_DROP("XP drop", true, "You gain XP in one of the listed skills"),
-		SOUND("Sound played", true, "A sound effect with one of the listed ids plays"),
 		SPAWNED("Spawned / despawned", true, "An NPC, object, ground item or player with a matching name appears or disappears"),
 		OVERHEAD_TEXT("Overhead text", true, "Anyone's overhead text matches"),
 		// conditions
@@ -176,7 +184,7 @@ public class Trigger
 		STAT("Stat level", false, "While a skill level compares to a value"),
 		INVENTORY("Inventory", false, "While your inventory is full / empty / holds an item count"),
 		LOCATION("Location", false, "While you are within a radius of a tile"),
-		ANIMATION("Animating", false, "While your character plays one of the listed animations (or any animation, if ticked)"),
+		ANIMATION("Animating", false, "While your character is doing one of the chosen skilling activities, or keeps doing any activity"),
 		IDLE("Idle", false, "While you have been idle (not animating or moving) for the hold-off ticks");
 
 		private final String label;

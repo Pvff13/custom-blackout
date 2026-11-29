@@ -121,7 +121,7 @@ class TriggerCard extends JPanel
 	{
 		if (animLabel != null)
 		{
-			animLabel.setText("now " + (currentAnim == -1 ? "idle" : currentAnim) + ", last " + (lastAnim == -1 ? "none" : lastAnim));
+			animLabel.setText("now " + activityName(currentAnim, "idle") + ", last " + activityName(lastAnim, "none"));
 		}
 		Color c = !active ? ColorScheme.DARKER_GRAY_COLOR
 			: trigger.effect == Trigger.Effect.START ? ACTIVE_START : ACTIVE_STOP;
@@ -131,16 +131,26 @@ class TriggerCard extends JPanel
 		status.setForeground(active ? c.brighter() : Color.GRAY);
 	}
 
-	private void addLastAnimation()
+	private void addLastActivity()
 	{
-		int id = panel.lastAnimation();
-		if (id == -1 || trigger.ids().contains(id))
+		SkillingActivity a = SkillingActivity.of(panel.lastAnimation());
+		if (a == null || trigger.activities.contains(a))
 		{
 			return;
 		}
-		trigger.text = trigger.text.trim().isEmpty() ? String.valueOf(id) : trigger.text.trim() + ", " + id;
+		trigger.activities.add(a);
 		panel.changed();
 		buildBody();
+	}
+
+	private static String activityName(int anim, String none)
+	{
+		if (anim == -1)
+		{
+			return none;
+		}
+		SkillingActivity a = SkillingActivity.of(anim);
+		return a == null ? "other" : a.toString();
 	}
 
 	private void buildBody()
@@ -222,9 +232,6 @@ class TriggerCard extends JPanel
 			case XP_DROP:
 				row("Skills", text("Comma separated, e.g. Mining, Smithing"));
 				break;
-			case SOUND:
-				row("Sound ids", text("Comma separated sound effect ids"));
-				break;
 			case SPAWNED:
 				row("Kind", combo(Trigger.SpawnKind.values(), t.spawnKind, v -> t.spawnKind = v));
 				row("When", combo(new String[]{"Spawns", "Despawns"}, t.despawn ? "Despawns" : "Spawns",
@@ -268,15 +275,53 @@ class TriggerCard extends JPanel
 				row("", here);
 				break;
 			case ANIMATION:
-				row("Anim ids", text("Comma separated animation ids, e.g. 879, 877"));
-				row("", check("Any animation (ignore ids)", t.anyAnimation, v -> t.anyAnimation = v));
-				animLabel = new JLabel();
-				animLabel.setFont(FontManager.getRunescapeSmallFont());
-				JButton useLast = new JButton("Add last animation id");
-				useLast.setToolTipText("Adds the last animation your character played to the id list");
-				useLast.addActionListener(e -> addLastAnimation());
-				row("Yours", animLabel);
-				row("", useLast);
+				row("Match", combo(new String[]{CHOSEN, ANYTHING}, t.anyAnimation ? ANYTHING : CHOSEN, v ->
+				{
+					t.anyAnimation = ANYTHING.equals(v);
+					buildBody();
+				}));
+				if (t.anyAnimation)
+				{
+					row("Keep at it", spinner(t.sustainTicks, 1, 100, v -> t.sustainTicks = v,
+						"Ticks you must keep animating before it counts, so eating or an emote doesn't set it off"));
+					JTextField skills = new JTextField(t.skillFilter);
+					skills.setToolTipText("Optional, comma separated skill names, e.g. Runecraft, Agility. "
+						+ "If set, it only counts while you're getting XP in one of them.");
+					onText(skills, s -> t.skillFilter = s);
+					row("Only skills", skills);
+					JLabel how = new JLabel("<html>Works for any activity: blacks out once you've kept animating "
+						+ "for the ticks above, lifts when you stop.</html>");
+					how.setFont(FontManager.getRunescapeSmallFont());
+					how.setForeground(Color.GRAY);
+					fullRow(how);
+				}
+				else
+				{
+					JPanel boxes = new JPanel(new GridLayout(0, 2, 2, 0));
+					boxes.setOpaque(false);
+					for (SkillingActivity a : SkillingActivity.values())
+					{
+						boxes.add(check(a.toString(), t.activities.contains(a), v ->
+						{
+							t.activities.remove(a);
+							if (v)
+							{
+								t.activities.add(a);
+							}
+						}));
+					}
+					JLabel pick = new JLabel("Activities");
+					pick.setFont(FontManager.getRunescapeSmallFont());
+					fullRow(pick);
+					fullRow(boxes);
+					animLabel = new JLabel();
+					animLabel.setFont(FontManager.getRunescapeSmallFont());
+					JButton useLast = new JButton("Tick what I'm doing");
+					useLast.setToolTipText("Ticks the activity your character last animated for");
+					useLast.addActionListener(e -> addLastActivity());
+					row("Yours", animLabel);
+					row("", useLast);
+				}
 				break;
 			case IDLE:
 				row("Idle ticks", spinner(t.value, 1, 10000, v -> t.value = v, "Ticks without animating or moving"));
@@ -310,6 +355,9 @@ class TriggerCard extends JPanel
 			return group == null ? "(ungrouped)" : group.name;
 		}
 	}
+
+	private static final String CHOSEN = "Chosen activities";
+	private static final String ANYTHING = "Keep doing anything";
 
 	private static int defaultHold(Trigger.Type type)
 	{
@@ -445,6 +493,16 @@ class TriggerCard extends JPanel
 		b.setFocusable(false);
 		b.addActionListener(e -> action.run());
 		return b;
+	}
+
+	private void fullRow(JComponent c)
+	{
+		JPanel r = new JPanel(new BorderLayout());
+		r.setOpaque(false);
+		r.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+		r.add(c, BorderLayout.CENTER);
+		r.setMaximumSize(new Dimension(Integer.MAX_VALUE, r.getPreferredSize().height));
+		body.add(r);
 	}
 
 	private void row(String label, JComponent field)

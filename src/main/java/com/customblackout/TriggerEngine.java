@@ -33,7 +33,6 @@ import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.AreaSoundEffectPlayed;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
@@ -45,7 +44,6 @@ import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
-import net.runelite.api.events.SoundEffectPlayed;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
@@ -93,6 +91,9 @@ class TriggerEngine
 	private final Map<Skill, Integer> lastXp = new EnumMap<>(Skill.class);
 	private final Map<Skill, Integer> lastXpTick = new EnumMap<>(Skill.class);
 	private int lastBusyTick;
+	/** Tick the current run of animating started, and how many idle ticks in a row we've seen. */
+	private int streakStart;
+	private int idleRun = 2;
 
 	/** For the editor: current animation and the last non-idle one seen. */
 	@Getter
@@ -272,7 +273,7 @@ class TriggerEngine
 		{
 			for (Trigger t : list)
 			{
-				if (t != null)
+				if (t != null && t.type != null)
 				{
 					sanitize(t);
 					out.add(t);
@@ -303,15 +304,32 @@ class TriggerEngine
 	{
 		Trigger d = new Trigger();
 		if (t.name == null) t.name = d.name;
-		if (t.type == null) t.type = d.type;
 		if (t.effect == null) t.effect = d.effect;
 		if (t.text == null) t.text = "";
+		if (t.skillFilter == null) t.skillFilter = "";
+		if (t.sustainTicks < 1) t.sustainTicks = 3;
 		if (t.chatFilter == null) t.chatFilter = d.chatFilter;
 		if (t.skill == null) t.skill = d.skill;
 		if (t.levelType == null) t.levelType = d.levelType;
 		if (t.compare == null) t.compare = d.compare;
 		if (t.spawnKind == null) t.spawnKind = d.spawnKind;
 		if (t.inventoryMode == null) t.inventoryMode = d.inventoryMode;
+		// Copy-on-write: the panel edits this list while the client thread reads it
+		t.activities = new CopyOnWriteArrayList<>(t.activities == null ? new ArrayList<>() : t.activities);
+		t.activities.removeIf(java.util.Objects::isNull);
+		if (t.type == Trigger.Type.ANIMATION && !t.text.trim().isEmpty())
+		{
+			// Older versions took typed animation ids; turn them into activities from the fixed list
+			for (int id : t.ids())
+			{
+				SkillingActivity a = SkillingActivity.of(id);
+				if (a != null && !t.activities.contains(a))
+				{
+					t.activities.add(a);
+				}
+			}
+			t.text = "";
+		}
 		t.lastActiveTick = Integer.MIN_VALUE / 2;
 		t.latched = false;
 	}
@@ -418,6 +436,19 @@ class TriggerEngine
 			lastAnimation = anim;
 		}
 		boolean animating = anim != -1;
+		if (animating)
+		{
+			// A new streak starts after at least 2 idle ticks; 1-tick gaps between actions don't break it
+			if (idleRun >= 2)
+			{
+				streakStart = tick;
+			}
+			idleRun = 0;
+		}
+		else
+		{
+			idleRun++;
+		}
 		boolean moving = me.getPoseAnimation() != me.getIdlePoseAnimation();
 		if (animating || moving)
 		{
@@ -462,7 +493,7 @@ class TriggerEngine
 				}
 				case ANIMATION:
 				{
-					on = anim != -1 && (t.anyAnimation || t.ids().contains(anim));
+					on = anim != -1 && (t.anyAnimation ? isSustained(t) : matchesActivity(t, anim));
 					break;
 				}
 				case IDLE:
@@ -484,6 +515,41 @@ class TriggerEngine
 		{
 			combatTarget = null;
 		}
+	}
+
+	/** Keep-doing-anything: animating long enough, and (if skills are set) gaining XP in one of them. */
+	private boolean isSustained(Trigger t)
+	{
+		if (tick - streakStart + 1 < Math.max(1, t.sustainTicks))
+		{
+			return false;
+		}
+		Set<Skill> skills = parseSkills(t.skillFilter == null ? "" : t.skillFilter);
+		if (skills.isEmpty())
+		{
+			return true;
+		}
+		for (Skill s : skills)
+		{
+			Integer last = lastXpTick.get(s);
+			if (last != null && last >= streakStart)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean matchesActivity(Trigger t, int anim)
+	{
+		for (SkillingActivity a : t.activities)
+		{
+			if (a != null && a.matches(anim))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static NPC findCombatTarget(Client client, Player me, Predicate<NPC> matches, boolean includeAttackers)
@@ -634,20 +700,6 @@ class TriggerEngine
 	{
 		String msg = Text.removeTags(e.getOverheadText());
 		fireMatching(Trigger.Type.OVERHEAD_TEXT, t -> t.matchesWhole(msg));
-	}
-
-	@Subscribe
-	public void onSoundEffectPlayed(SoundEffectPlayed e)
-	{
-		int id = e.getSoundId();
-		fireMatching(Trigger.Type.SOUND, t -> t.ids().contains(id));
-	}
-
-	@Subscribe
-	public void onAreaSoundEffectPlayed(AreaSoundEffectPlayed e)
-	{
-		int id = e.getSoundId();
-		fireMatching(Trigger.Type.SOUND, t -> t.ids().contains(id));
 	}
 
 	private void spawn(Trigger.SpawnKind kind, boolean despawn, String name)
