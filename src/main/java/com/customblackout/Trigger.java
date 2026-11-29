@@ -42,8 +42,12 @@ public class Trigger
 	int value = 1;
 
 	boolean includeAttackers = true;
-	/** Animating trigger mode: true = "keep doing anything" (any animation held for sustainTicks). */
+	/** Animating trigger: what counts. Null in saves from older versions (derived from anyAnimation). */
+	AnimMatch animMatch = AnimMatch.ACTIVITIES;
+	/** Older saves only: true meant "keep doing anything". */
 	boolean anyAnimation = false;
+	/** Animating trigger, Saved activities mode: activities the player saved from their own character. */
+	List<SavedActivity> saved = new CopyOnWriteArrayList<>();
 	/** Keep-doing-anything: ticks you must keep animating before it counts (filters out eating, emotes). */
 	int sustainTicks = 3;
 	/** Keep-doing-anything: optional comma-separated skill names; only counts while gaining XP in one. */
@@ -190,6 +194,38 @@ public class Trigger
 		private final String label;
 		private final boolean event;
 		private final String tooltip;
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	/**
+	 * An activity saved from the player's own character. The animation is kept internally
+	 * and never shown or typed; the player only sees and edits the name.
+	 */
+	static class SavedActivity
+	{
+		String name;
+		int animation;
+
+		SavedActivity(String name, int animation)
+		{
+			this.name = name;
+			this.animation = animation;
+		}
+	}
+
+	@AllArgsConstructor
+	enum AnimMatch
+	{
+		ACTIVITIES("Chosen activities"),
+		SAVED("Saved activities"),
+		ANYTHING("Keep doing anything");
+
+		private final String label;
 
 		@Override
 		public String toString()

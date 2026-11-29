@@ -337,6 +337,11 @@ class CustomBlackoutPanel extends PluginPanel
 		return out;
 	}
 
+	int currentAnimation()
+	{
+		return engine.getCurrentAnimation();
+	}
+
 	int lastAnimation()
 	{
 		return engine.getLastAnimation();

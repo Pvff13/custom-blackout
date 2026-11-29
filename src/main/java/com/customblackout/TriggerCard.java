@@ -18,6 +18,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
@@ -121,7 +122,14 @@ class TriggerCard extends JPanel
 	{
 		if (animLabel != null)
 		{
-			animLabel.setText("now " + activityName(currentAnim, "idle") + ", last " + activityName(lastAnim, "none"));
+			if (trigger.animMatch == Trigger.AnimMatch.SAVED)
+			{
+				animLabel.setText("now " + savedLabel(currentAnim, "idle") + ", last " + savedLabel(lastAnim, "none"));
+			}
+			else
+			{
+				animLabel.setText("now " + activityName(currentAnim, "idle") + ", last " + activityName(lastAnim, "none"));
+			}
 		}
 		Color c = !active ? ColorScheme.DARKER_GRAY_COLOR
 			: trigger.effect == Trigger.Effect.START ? ACTIVE_START : ACTIVE_STOP;
@@ -129,6 +137,78 @@ class TriggerCard extends JPanel
 		String what = trigger.type.getLabel() + " → " + trigger.effect;
 		status.setText(active ? what + " (active)" : what);
 		status.setForeground(active ? c.brighter() : Color.GRAY);
+	}
+
+	private void buildSavedActivities(Trigger t)
+	{
+		if (t.saved.isEmpty())
+		{
+			JLabel none = new JLabel("<html>Nothing saved yet. Start the activity, then press "
+				+ "<b>Save current activity</b> (or <b>Save last activity</b> right after).</html>");
+			none.setFont(FontManager.getRunescapeSmallFont());
+			none.setForeground(Color.GRAY);
+			fullRow(none);
+		}
+		for (Trigger.SavedActivity s : t.saved)
+		{
+			JTextField name = new JTextField(s.name);
+			name.setToolTipText("Name of this saved activity");
+			onText(name, v -> s.name = v);
+			JButton remove = smallButton("✕", "Remove this saved activity", () ->
+			{
+				t.saved.remove(s);
+				panel.changed();
+				buildBody();
+			});
+			JPanel r = new JPanel(new BorderLayout(4, 0));
+			r.setOpaque(false);
+			r.add(name, BorderLayout.CENTER);
+			r.add(remove, BorderLayout.EAST);
+			fullRow(r);
+		}
+
+		JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
+		buttons.setOpaque(false);
+		JButton current = new JButton("Save current");
+		current.setToolTipText("Save the activity your character is doing right now");
+		current.addActionListener(e -> saveActivity(panel.currentAnimation(), "You aren't doing an activity right now."));
+		JButton last = new JButton("Save last");
+		last.setToolTipText("Save the last activity your character did");
+		last.addActionListener(e -> saveActivity(panel.lastAnimation(), "You haven't done an activity yet this session."));
+		buttons.add(current);
+		buttons.add(last);
+		fullRow(buttons);
+
+		animLabel = new JLabel();
+		animLabel.setFont(FontManager.getRunescapeSmallFont());
+		row("Yours", animLabel);
+	}
+
+	private void saveActivity(int animation, String nothingMessage)
+	{
+		if (animation == -1)
+		{
+			JOptionPane.showMessageDialog(this, nothingMessage, "Custom Blackout", JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		String existing = TriggerEngine.savedName(trigger, animation);
+		if (existing != null)
+		{
+			JOptionPane.showMessageDialog(this, "That activity is already saved as '" + existing + "'.",
+				"Custom Blackout", JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		SkillingActivity known = SkillingActivity.of(animation);
+		String suggested = known != null ? known.toString() : "Activity " + (trigger.saved.size() + 1);
+		String name = (String) JOptionPane.showInputDialog(this, "Name for this activity:", "Custom Blackout",
+			JOptionPane.PLAIN_MESSAGE, null, null, suggested);
+		if (name == null)
+		{
+			return; // cancelled
+		}
+		trigger.saved.add(new Trigger.SavedActivity(name.trim().isEmpty() ? suggested : name.trim(), animation));
+		panel.changed();
+		buildBody();
 	}
 
 	private void addLastActivity()
@@ -141,6 +221,16 @@ class TriggerCard extends JPanel
 		trigger.activities.add(a);
 		panel.changed();
 		buildBody();
+	}
+
+	private String savedLabel(int anim, String none)
+	{
+		if (anim == -1)
+		{
+			return none;
+		}
+		String name = TriggerEngine.savedName(trigger, anim);
+		return name != null ? "'" + name + "'" : "not saved";
 	}
 
 	private static String activityName(int anim, String none)
@@ -275,12 +365,16 @@ class TriggerCard extends JPanel
 				row("", here);
 				break;
 			case ANIMATION:
-				row("Match", combo(new String[]{CHOSEN, ANYTHING}, t.anyAnimation ? ANYTHING : CHOSEN, v ->
+				row("Match", combo(Trigger.AnimMatch.values(), t.animMatch, v ->
 				{
-					t.anyAnimation = ANYTHING.equals(v);
+					t.animMatch = v;
 					buildBody();
 				}));
-				if (t.anyAnimation)
+				if (t.animMatch == Trigger.AnimMatch.SAVED)
+				{
+					buildSavedActivities(t);
+				}
+				else if (t.animMatch == Trigger.AnimMatch.ANYTHING)
 				{
 					row("Keep at it", spinner(t.sustainTicks, 1, 100, v -> t.sustainTicks = v,
 						"Ticks you must keep animating before it counts, so eating or an emote doesn't set it off"));

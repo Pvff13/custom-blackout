@@ -55,12 +55,14 @@ These apply while they're true. **Linger (ticks)** keeps the effect on for a whi
 | Stat level | A skill's current level, real level or boost is at most / at least / exactly a value |
 | Inventory | Your inventory is full, empty, or holds a number of a named item |
 | Location | You're within a radius of a tile (**Use my location** fills it in) |
-| Animating | You're doing one of the skilling activities you ticked (Woodcutting, Mining, Fishing, ...), or, in **Keep doing anything** mode, you keep doing any activity |
+| Animating | You're doing one of the skilling activities you ticked (Woodcutting, Mining, Fishing, ...), one of your **saved activities**, or, in **Keep doing anything** mode, any activity you keep doing |
 | Idle | You haven't animated or moved for a number of ticks |
 
 **Picking activities:** tick the activities in the Animating card. It also shows which activity you're doing right now; do the activity, then press **Tick what I'm doing**. Each activity covers every tool for it (all axes for Woodcutting, all pickaxes for Mining, and so on). With nothing ticked, the trigger never fires.
 
-**Keep doing anything** (the Match dropdown) works for every activity, including ones not in the list. It blacks out once you've kept animating for a few ticks in a row (**Keep at it**, default 3), so one-off animations like eating or an emote don't set it off, and lifts when you stop. **Only skills** is optional: enter skill names (e.g. `Runecraft, Agility`) and it only counts while you're getting XP in one of them during that activity.
+**Saved activities** (the Match dropdown) works for any activity, even ones not in the list. Start the activity and press **Save current**, or press **Save last** right after doing it. You'll be asked for a name. The plugin remembers the activity itself; you only ever see and edit its name. Save as many as you like, remove one with ✕. The card shows whether what you're doing now matches one of your saved activities.
+
+**Keep doing anything** (also in the Match dropdown) works for every activity, including ones not in the list. It blacks out once you've kept animating for a few ticks in a row (**Keep at it**, default 3), so one-off animations like eating or an emote don't set it off, and lifts when you stop. **Only skills** is optional: enter skill names (e.g. `Runecraft, Agility`) and it only counts while you're getting XP in one of them during that activity.
 
 ### Groups
 Activities that need several triggers (e.g. black out on an animation, lift on low HP, lift when a boss spawns) can go in one **group** and be switched on or off together.
@@ -93,7 +95,7 @@ For a specific skilling activity, an **Animating** trigger with that activity ti
 
 **Setting one up:**
 1. Add a trigger, set it to **Animating**.
-2. Tick the activity, or do it for a moment and press **Tick what I'm doing**. If your activity isn't in the list, set **Match** to **Keep doing anything** instead, and add its skill under **Only skills** to keep other animations out.
+2. Tick the activity, or do it for a moment and press **Tick what I'm doing**. If your activity isn't in the list, set **Match** to **Saved activities** and save it while you're doing it. **Keep doing anything** is the catch-all when you don't want to save anything.
 3. Set **Linger** to 1–3 ticks. Many activities have a brief idle frame between actions (picking up the next item, re-clicking a spot), and a small linger stops the blackout from flickering there.
 
 Use **Training skill** instead when an activity has no steady animation, e.g. Agility, where you're mostly running between obstacles.

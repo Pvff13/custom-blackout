@@ -307,6 +307,13 @@ class TriggerEngine
 		if (t.effect == null) t.effect = d.effect;
 		if (t.text == null) t.text = "";
 		if (t.skillFilter == null) t.skillFilter = "";
+		if (t.animMatch == null) t.animMatch = t.anyAnimation ? Trigger.AnimMatch.ANYTHING : Trigger.AnimMatch.ACTIVITIES;
+		t.saved = new CopyOnWriteArrayList<>(t.saved == null ? new ArrayList<>() : t.saved);
+		t.saved.removeIf(s -> s == null || s.animation == -1);
+		for (Trigger.SavedActivity s : t.saved)
+		{
+			if (s.name == null) s.name = "Activity";
+		}
 		if (t.sustainTicks < 1) t.sustainTicks = 3;
 		if (t.chatFilter == null) t.chatFilter = d.chatFilter;
 		if (t.skill == null) t.skill = d.skill;
@@ -493,7 +500,17 @@ class TriggerEngine
 				}
 				case ANIMATION:
 				{
-					on = anim != -1 && (t.anyAnimation ? isSustained(t) : matchesActivity(t, anim));
+					switch (t.animMatch)
+					{
+						case ANYTHING:
+							on = anim != -1 && isSustained(t);
+							break;
+						case SAVED:
+							on = savedName(t, anim) != null;
+							break;
+						default:
+							on = anim != -1 && matchesActivity(t, anim);
+					}
 					break;
 				}
 				case IDLE:
@@ -538,6 +555,23 @@ class TriggerEngine
 			}
 		}
 		return false;
+	}
+
+	/** Name of the saved activity this animation matches, or null. */
+	static String savedName(Trigger t, int anim)
+	{
+		if (anim == -1)
+		{
+			return null;
+		}
+		for (Trigger.SavedActivity s : t.saved)
+		{
+			if (s != null && s.animation == anim)
+			{
+				return s.name;
+			}
+		}
+		return null;
 	}
 
 	private static boolean matchesActivity(Trigger t, int anim)
