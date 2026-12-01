@@ -78,10 +78,12 @@ class TriggerCard extends JPanel
 		});
 		JButton up = smallButton("▲", "Move up", () -> panel.move(trigger, -1));
 		JButton down = smallButton("▼", "Move down", () -> panel.move(trigger, 1));
+		JButton duplicate = smallButton("⧉", "Duplicate this trigger (placed right below it)", () -> panel.duplicate(trigger));
 		JButton delete = smallButton("✕", "Delete", () -> panel.delete(trigger));
 		buttons.add(collapse);
 		buttons.add(up);
 		buttons.add(down);
+		buttons.add(duplicate);
 		buttons.add(delete);
 
 		header.add(enabled, BorderLayout.WEST);

@@ -136,6 +136,33 @@ class TriggerEngine
 		configManager.setConfiguration(CustomBlackoutConfig.GROUP, TRIGGERS_KEY, gson.toJson(triggers));
 	}
 
+	/** Deep copy with fresh runtime state; same group. */
+	Trigger copy(Trigger t)
+	{
+		Trigger c = parseStrict(gson.toJson(Collections.singletonList(t))).get(0);
+		c.name = nextName(t.name);
+		c.collapsed = false;
+		return c;
+	}
+
+	/** "Obstacle 3" -> "Obstacle 4"; anything else gets " 2" added. */
+	static String nextName(String name)
+	{
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*?)([0-9]+)$").matcher(name);
+		if (m.matches())
+		{
+			try
+			{
+				return m.group(1) + (Long.parseLong(m.group(2)) + 1);
+			}
+			catch (NumberFormatException ignored)
+			{
+				// absurdly long number; fall through
+			}
+		}
+		return name + " 2";
+	}
+
 	TriggerGroup group(String id)
 	{
 		if (id == null)

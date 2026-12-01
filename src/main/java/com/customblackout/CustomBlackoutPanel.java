@@ -373,6 +373,20 @@ class CustomBlackoutPanel extends PluginPanel
 		rebuild();
 	}
 
+	void duplicate(Trigger t)
+	{
+		Trigger copy = engine.copy(t);
+		List<Trigger> all = engine.getTriggers();
+		int i = all.indexOf(t);
+		if (i < 0)
+		{
+			return;
+		}
+		all.add(i + 1, copy);
+		changed();
+		rebuild();
+	}
+
 	void delete(Trigger t)
 	{
 		int ok = JOptionPane.showConfirmDialog(this, "Delete trigger '" + t.name + "'?", TITLE,

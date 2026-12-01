@@ -78,7 +78,7 @@ Name and message fields use `*` as a wildcard and must match the whole text (e.g
 
 ### Managing triggers
 - Tick the box on the left to enable or disable a trigger, and rename it in the header.
-- ▲ / ▼ reorder, − / + collapse, ✕ deletes (asks first).
+- ▲ / ▼ reorder, ⧉ duplicates (the copy goes right below it, keeps every setting, and a name ending in a number counts up, e.g. "Obstacle 3" → "Obstacle 4"), − / + collapse, ✕ deletes (asks first).
 - A card's left edge turns green while it's blacking out and orange while it's lifting. The top of the panel shows whether the blackout is on.
 - **Export** copies all groups and triggers to the clipboard as JSON; **Import** adds them from the clipboard, so setups can be shared. Imported groups are added as new groups. Older trigger-only exports still import.
 
@@ -101,6 +101,8 @@ For a specific skilling activity, an **Animating** trigger with that activity ti
 Use **Training skill** instead when an activity has no steady animation, e.g. Agility, where you're mostly running between obstacles.
 
 ## Example setups
+
+- **Agility course:** add a group, then one **Location** trigger with radius 1 on the first obstacle (**Use my location** while standing there). For each next obstacle press ⧉ on the last trigger, walk to the obstacle and press **Use my location** on the copy.
 
 - **AFK woodcutting:** Animating → Woodcutting, Linger 2.
 - **Safety lift:** Stat level → Hitpoints, Current level, at most 20 → Lift blackout.
