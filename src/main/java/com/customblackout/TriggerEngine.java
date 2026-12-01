@@ -576,7 +576,7 @@ class TriggerEngine
 		for (Skill s : skills)
 		{
 			Integer last = lastXpTick.get(s);
-			if (last != null && last >= streakStart)
+			if (last != null && last >= streakStart - 1) // same 1-tick offset as isSkilling
 			{
 				return true;
 			}
@@ -648,7 +648,9 @@ class TriggerEngine
 				best = Math.min(best, tick - last);
 			}
 		}
-		return best == 0; // linger ticks keep it on between XP drops
+		// XP (StatChanged) arrives before that tick's GameTick bumps the counter, so a drop
+		// from this game tick reads as 1 tick old here. Linger keeps it on between drops.
+		return best <= 1;
 	}
 
 	private int level(Trigger t)
